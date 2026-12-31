@@ -15,7 +15,7 @@ dependencies = [
     "python-dotenv>=1.2.3",
     "pyyaml>=6.0.3",
     "requests>=2.34.2",
-    "streamlit>=1.64.0",
+    "streamlit>=1.69.0",
     "voyageai>=0.5.0",
 ]
 
