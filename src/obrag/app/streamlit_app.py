@@ -13,10 +13,11 @@ import streamlit as st
 
 from obrag.app import tiles
 from obrag.app.examples import EXAMPLES, load_examples
-from obrag.app.limits import QueryBudget, cache_answer, resolve_answer
+from obrag.app.limits import QueryBudget, _normalise, cache_answer, resolve_answer
 from obrag.config import DISCLAIMER, SNAPSHOT_DATE, load_settings
 from obrag.evaluation.runner import summarise
 from obrag.evaluation.storage import EvalStore
+from obrag.query.generator import API_FAILURE_TEXT
 from obrag.query.pipeline import ask
 
 # One generator call per question, against a 500/day free quota shared by all
@@ -41,6 +42,22 @@ def used_router(run: dict) -> bool:
 
 def drop_routing(rows: list[dict]) -> list[dict]:
     return [{k: v for k, v in row.items() if k not in ("routing_accuracy", "routing_correct")} for row in rows]
+
+
+def forget_failure(question: str, session_answers: dict) -> None:
+    """Drop this session's stored answer to a question if it was a failed call.
+
+    Call it when a visitor submits a question, so asking again really asks again.
+    Failures stay stored between submits because every click reruns the script, and
+    each rerun would otherwise spend another query on the failed question.
+
+    This lives here, not in limits.py, because a push to Streamlit Cloud reloads this
+    script while the running app keeps its already imported modules. Importing a new
+    name from limits.py took the site down until the app restarted.
+    """
+    key = _normalise(question)
+    if key in session_answers and session_answers[key].text == API_FAILURE_TEXT:
+        del session_answers[key]
 
 
 def _pick_example(example: str) -> None:
@@ -72,7 +89,9 @@ def render_ask_tab(settings, runs: list[dict]) -> None:
 
     if submitted and question.strip():
         # The box enforces the cap in the browser; this holds it on the server too.
-        st.session_state["question"] = question[:MAX_QUESTION_CHARS]
+        question = question[:MAX_QUESTION_CHARS]
+        forget_failure(question, st.session_state.get("answers", {}))
+        st.session_state["question"] = question
     question = st.session_state.get("question")
     if question:
         render_answer(question, settings)
