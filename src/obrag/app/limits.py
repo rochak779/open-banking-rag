@@ -73,15 +73,3 @@ def resolve_answer(
         return None, "over_budget"
     session_answers[key] = ask_fn(question)
     return session_answers[key], "fresh"
-
-
-def forget_failure(question: str, session_answers: dict) -> None:
-    """Drop this session's stored answer to a question if it was a failed call.
-
-    Call it when a visitor submits a question, so asking again really asks again.
-    Failures stay stored between submits because every click reruns the script, and
-    each rerun would otherwise spend another query on the failed question.
-    """
-    key = _normalise(question)
-    if key in session_answers and session_answers[key].text == API_FAILURE_TEXT:
-        del session_answers[key]
