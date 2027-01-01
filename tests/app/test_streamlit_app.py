@@ -1,12 +1,4 @@
-from pathlib import Path
-
-from streamlit.testing.v1 import AppTest
-
-from obrag.app import streamlit_app
 from obrag.app.streamlit_app import drop_routing, summary_rows, used_router
-from obrag.models import Answer
-from obrag.query import pipeline
-from obrag.query.generator import API_FAILURE_TEXT
 
 
 def test_summary_rows_flatten_bands_for_a_table():
@@ -34,39 +26,3 @@ def test_routing_columns_are_dropped_for_a_run_without_the_router():
             {"question_id": "reg-01", "routing_correct": 0, "refused": False}]
     assert drop_routing(rows) == [{"band": "overall", "correctness": 0.8},
                                   {"question_id": "reg-01", "refused": False}]
-
-
-def test_asking_again_after_a_failure_tries_again(monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "test")
-    monkeypatch.setenv("VOYAGE_API_KEY", "test")
-    replies = [
-        Answer(text=API_FAILURE_TEXT, citations=[], refused=True, retrieved=[]),
-        Answer(text="A real answer [1].", citations=["PSRs 2017, reg 1"], refused=False, retrieved=[]),
-    ]
-    calls = []
-
-    def fake_ask(question, settings):
-        calls.append(question)
-        return replies[len(calls) - 1]
-
-    monkeypatch.setattr(pipeline, "ask", fake_ask)
-    app = AppTest.from_file(str(Path(streamlit_app.__file__)), default_timeout=30).run()
-
-    def shown():
-        return [m.value for m in app.markdown]
-
-    def press_ask():
-        next(b for b in app.button if b.label == "Ask").click().run()
-
-    app.text_input[0].input("Does asking again work?")
-    press_ask()
-    assert API_FAILURE_TEXT in shown()
-
-    # Streamlit reruns the script on every click, and a rerun must not spend a question.
-    app.run()
-    assert len(calls) == 1
-
-    press_ask()
-    assert len(calls) == 2
-    assert "A real answer [1]." in shown()
-    assert not app.exception

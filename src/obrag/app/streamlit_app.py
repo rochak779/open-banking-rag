@@ -13,7 +13,7 @@ import streamlit as st
 
 from obrag.app import tiles
 from obrag.app.examples import EXAMPLES, load_examples
-from obrag.app.limits import QueryBudget, cache_answer, forget_failure, resolve_answer
+from obrag.app.limits import QueryBudget, cache_answer, resolve_answer
 from obrag.config import DISCLAIMER, SNAPSHOT_DATE, load_settings
 from obrag.evaluation.runner import summarise
 from obrag.evaluation.storage import EvalStore
@@ -72,9 +72,7 @@ def render_ask_tab(settings, runs: list[dict]) -> None:
 
     if submitted and question.strip():
         # The box enforces the cap in the browser; this holds it on the server too.
-        question = question[:MAX_QUESTION_CHARS]
-        forget_failure(question, st.session_state.get("answers", {}))
-        st.session_state["question"] = question
+        st.session_state["question"] = question[:MAX_QUESTION_CHARS]
     question = st.session_state.get("question")
     if question:
         render_answer(question, settings)
