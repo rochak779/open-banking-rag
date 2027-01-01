@@ -1,4 +1,4 @@
-from obrag.app.limits import QueryBudget, cache_answer, cached_answer, resolve_answer
+from obrag.app.limits import QueryBudget, cache_answer, cached_answer, forget_failure, resolve_answer
 from obrag.query.generator import API_FAILURE_TEXT
 from obrag.models import Answer
 
@@ -80,3 +80,12 @@ def test_an_exhausted_budget_blocks_new_questions_but_not_repeats():
     assert (answer, source) == (None, "over_budget")
     assert resolve_answer("First?", session, state, budget, ask)[1] == "session"
     assert ask.calls == ["First?"]
+
+
+def test_forgetting_a_failure_leaves_real_answers_alone():
+    failed = Answer(text=API_FAILURE_TEXT, citations=[], refused=True, retrieved=[])
+    answered = Answer(text="answer", citations=["c"], refused=False, retrieved=[])
+    session = {"failed?": failed, "answered?": answered}
+    for question in (" Failed? ", "Answered?", "Never asked?"):
+        forget_failure(question, session)
+    assert session == {"answered?": answered}
